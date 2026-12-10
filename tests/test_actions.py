@@ -215,11 +215,11 @@ def test_type_is_fixed_and_optional_comes_from_the_shared_base() -> None:
 
 
 def test_type_text_is_left_out_of_repr() -> None:
-    action = ScrapeTypeAction(selector="input[name=password]", text="hunter2-secret")
-    assert "hunter2-secret" not in repr(action)
-    assert "input[name=password]" in repr(action)
+    action = ScrapeTypeAction(selector="input[name=email]", text="jane@example.com")
+    assert "jane@example.com" not in repr(action)
+    assert "input[name=email]" in repr(action)
     # the text is still sent
-    assert to_dict(action)["text"] == "hunter2-secret"
+    assert to_dict(action)["text"] == "jane@example.com"
 
 
 # -- deprecated -------------------------------------------------------------

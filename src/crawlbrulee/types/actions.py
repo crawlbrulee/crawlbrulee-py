@@ -119,11 +119,11 @@ class ScrapeTypeAction(_ScrapeActionBase):
     ``click`` its button next."""
 
     #: CSS selector of a field you can type into: the first match on the page
-    #: itself (not inside a frame or a shadow root).
+    #: itself (not inside a frame or a shadow root). A password field fails.
     selector: str
     #: The text, 1 to 200 characters, with no line breaks or tabs. Typing takes
     #: up to 90 ms a character, and that time counts toward the list's 60 s.
-    #: Often private, such as a password, so it is left out of ``repr()``,
+    #: Can be private, such as an email address, so it is left out of ``repr()``,
     #: which keeps it out of logs, test output and error trackers.
     text: str = field(repr=False)
     #: When ``True``, the field is emptied first. Defaults to ``False``.

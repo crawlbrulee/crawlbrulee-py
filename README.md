@@ -373,6 +373,7 @@ checkers accept it.
   new tab is ignored.
 - if a try fails and we try again, the actions run again from the start. don't use them
   for anything that must happen only once, such as an order.
+- `ScrapeTypeAction` fails on anything you can't type into, and on a password field.
 - a request that types has a lower rate limit of its own.
 
 `extract.screenshot.actions_before` takes the same list but is deprecated and will be
