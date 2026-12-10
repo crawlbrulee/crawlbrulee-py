@@ -1,10 +1,12 @@
 """Request and response shapes for ``POST /api/scrape`` (and its async variant)."""
 
-from __future__ import annotations
+# No ``from __future__ import annotations`` here: it turns annotations into strings,
+# and a TypedDict then misses ``NotRequired`` at runtime and reports every key as
+# required.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal, TypeAlias, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict
 
 from .common import ScreenshotRequest, ScreenshotType, Usage
 
@@ -17,6 +19,12 @@ from .common import ScreenshotRequest, ScreenshotType, Usage
 #: default), ``html`` (the outer HTML) or ``attribute`` (the value of
 #: :attr:`ScrapeElementSpec.attribute`).
 ScrapeElementOutput = Literal["text", "html", "attribute"]
+
+#: A value in ``extract.elements`` (or in :attr:`ScrapeElementSpec.fields`): a
+#: selector string, which returns the text of the first match, a
+#: :class:`ScrapeElementSpec`, or the same spec as a plain dict
+#: (:class:`ScrapeElementSpecDict`).
+type ScrapeElementSelector = str | ScrapeElementSpec | ScrapeElementSpecDict
 
 
 @dataclass
@@ -45,31 +53,22 @@ class ScrapeElementSpec:
     fields: Mapping[str, ScrapeElementSelector] | None = None
 
 
-class _ScrapeElementSpecDictRequired(TypedDict):
-    selector: str
-
-
-class ScrapeElementSpecDict(_ScrapeElementSpecDictRequired, total=False):
+class ScrapeElementSpecDict(TypedDict):
     """The plain-dict form of :class:`ScrapeElementSpec`, with the same keys.
 
     ``selector`` is required; the other keys are optional.
     """
 
-    output: ScrapeElementOutput
-    attribute: str
-    all: bool
-    fields: Mapping[str, ScrapeElementSelector]
+    selector: str
+    output: NotRequired[ScrapeElementOutput]
+    attribute: NotRequired[str]
+    all: NotRequired[bool]
+    fields: NotRequired[Mapping[str, ScrapeElementSelector]]
 
-
-#: A value in ``extract.elements`` (or in :attr:`ScrapeElementSpec.fields`): a
-#: selector string, which returns the text of the first match, a
-#: :class:`ScrapeElementSpec`, or the same spec as a plain dict
-#: (:class:`ScrapeElementSpecDict`).
-ScrapeElementSelector: TypeAlias = str | ScrapeElementSpec | ScrapeElementSpecDict
 
 #: The ``extract.elements`` map: a name you pick to a selector string, a
 #: :class:`ScrapeElementSpec` or a plain dict spec. Any ``Mapping`` works.
-ScrapeElements: TypeAlias = Mapping[str, ScrapeElementSelector]
+type ScrapeElements = Mapping[str, ScrapeElementSelector]
 
 
 #: How a PDF lays out the page: ``pages`` (the default), the page on sheets of
@@ -248,7 +247,7 @@ class ScrapeCookieDict(TypedDict):
 
 #: The ``cookies`` list: each entry a :class:`ScrapeCookie` or the same cookie
 #: as a plain dict (:class:`ScrapeCookieDict`). A list or a tuple works.
-ScrapeCookies: TypeAlias = Sequence[ScrapeCookie | ScrapeCookieDict]
+type ScrapeCookies = Sequence[ScrapeCookie | ScrapeCookieDict]
 
 
 @dataclass
@@ -290,8 +289,8 @@ class ScrapeWebhook:
 #: One value in :attr:`ScrapeResponse.elements`: a string, an object (from
 #: ``fields``, with the same names), a list of either (``all: True``), or
 #: ``None`` when nothing matched (``[]`` with ``all: True``).
-ScrapeElementValue: TypeAlias = (
-    str | dict[str, "ScrapeElementValue"] | list[str | dict[str, "ScrapeElementValue"]] | None
+type ScrapeElementValue = (
+    str | dict[str, ScrapeElementValue] | list[str | dict[str, ScrapeElementValue]] | None
 )
 
 

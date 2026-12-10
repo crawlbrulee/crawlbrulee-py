@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # publish.yml runs these same checks before it builds a release.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup uv and Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        # --locked fails when uv.lock does not match pyproject.toml.
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run --locked ruff check .
+
+      - name: Check formatting
+        run: uv run --locked ruff format --check .
+
+      - name: Type-check
+        run: uv run --locked pyright
+
+      - name: Test
+        run: uv run --locked pytest
+
+  # uv.lock pins one httpx, but users get any version pyproject.toml allows:
+  # test the oldest and the newest.
+  httpx:
+    name: Test (${{ matrix.httpx }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        httpx: ["httpx==0.27.0", "httpx"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Install ${{ matrix.httpx }}
+        run: uv pip install --upgrade "${{ matrix.httpx }}"
+
+      - name: Test
+        run: uv run --no-sync pytest

@@ -4,6 +4,13 @@ all notable changes to the `crawlbrulee` python sdk are documented here.
 
 this project follows [Semantic Versioning](https://semver.org). while on `0.x`, minor versions may include breaking changes.
 
+## 1.7.0 (unreleased)
+
+### changed
+
+- **python 3.12 or newer is required.** python 3.10 is past its end of life. on 3.10 or 3.11, pip keeps installing the last version that supports them. python 3.14 and 3.15 are now tested too.
+- **`ScrapeElementSelector`, `ScrapeElements`, `ScrapeElementValue` and `ScrapeCookies` are `type` aliases.** annotations work as before. code that inspects one at runtime, for example with `typing.get_args`, reads its `__value__` first.
+
 ## 1.6.0 (2026-11-20)
 
 ### added

@@ -6,7 +6,7 @@ import asyncio
 import time
 from collections.abc import Mapping
 from types import TracebackType
-from typing import Any
+from typing import Any, Self
 
 from ._config import ENV_API_KEY
 from ._errors import CrawlbruleeError
@@ -66,7 +66,7 @@ class AsyncCrawlbrulee:
         self.base_url = self._transport.base_url
 
     @classmethod
-    def from_env(cls, **overrides: Any) -> AsyncCrawlbrulee:
+    def from_env(cls, **overrides: Any) -> Self:
         """Build a client reading the API key from ``CRAWLBRULEE_API_KEY``."""
         api_key = read_env(ENV_API_KEY)
         if not api_key:
@@ -78,7 +78,7 @@ class AsyncCrawlbrulee:
             )
         return cls(api_key, **overrides)
 
-    async def __aenter__(self) -> AsyncCrawlbrulee:
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(

@@ -214,3 +214,21 @@ def test_scrape_body_omits_cleanup_when_not_given() -> None:
     body = scrape_body("https://example.com", None, None, None, None, None, None)
 
     assert "cleanup" not in body
+
+
+@dataclass
+class _Item:
+    name: str
+
+
+type _Items = list[_Item]
+
+
+@dataclass
+class _WithAlias:
+    items: _Items | None = None
+
+
+def test_from_dict_looks_through_type_aliases() -> None:
+    parsed = from_dict(_WithAlias, {"items": [{"name": "a"}]})
+    assert parsed.items == [_Item(name="a")]
