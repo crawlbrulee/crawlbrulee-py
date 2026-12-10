@@ -10,7 +10,14 @@ from typing import get_args
 import httpx
 import pytest
 
-from conftest import json_response, make_async, make_sync, request_json
+from conftest import (
+    async_scrape_body,
+    json_response,
+    make_async,
+    make_sync,
+    request_json,
+    scrape_body,
+)
 from crawlbrulee import (
     ScrapeCookie,
     ScrapeCookies,
@@ -18,7 +25,7 @@ from crawlbrulee import (
     ScrapeWarningCode,
     ValidationError,
 )
-from crawlbrulee._serde import async_scrape_body, from_dict, scrape_body
+from crawlbrulee._serde import from_dict
 
 HEADERS = {"Authorization": "Bearer t0ken", "X-Tenant-Id": "acme"}
 COOKIES_WIRE = [{"name": "session_id", "value": "a1b2c3"}, {"name": "theme", "value": "dark"}]
@@ -70,7 +77,7 @@ async def test_async_client_sends_headers_and_cookies_on_both_scrape_calls() -> 
 
 
 def test_fields_left_out_when_not_given() -> None:
-    body = scrape_body("https://example.com", None, None, None, None, None, None)
+    body = scrape_body("https://example.com")
     assert "headers" not in body
     assert "cookies" not in body
 
@@ -78,15 +85,7 @@ def test_fields_left_out_when_not_given() -> None:
 def test_any_mapping_and_a_tuple_work() -> None:
     cookies: ScrapeCookies = (ScrapeCookie(name="a", value="1"),)
     body = scrape_body(
-        "https://example.com",
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        headers=MappingProxyType({"X-Api-Key": "k"}),
-        cookies=cookies,
+        "https://example.com", headers=MappingProxyType({"X-Api-Key": "k"}), cookies=cookies
     )
     assert body["headers"] == {"X-Api-Key": "k"}
     assert type(body["headers"]) is dict
@@ -94,9 +93,7 @@ def test_any_mapping_and_a_tuple_work() -> None:
 
 
 def test_empty_values_are_sent_as_is() -> None:
-    body = scrape_body(
-        "https://example.com", None, None, None, None, None, None, headers={}, cookies=[]
-    )
+    body = scrape_body("https://example.com", headers={}, cookies=[])
     assert body["headers"] == {}
     assert body["cookies"] == []
 
@@ -104,13 +101,7 @@ def test_empty_values_are_sent_as_is() -> None:
 def test_fields_sit_top_level_next_to_the_webhook() -> None:
     body = async_scrape_body(
         "https://example.com",
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        {"url": "https://hooks.example.com"},
+        webhook={"url": "https://hooks.example.com"},
         headers={"X-Api-Key": "k"},
         cookies=[{"name": "s", "value": "v"}],
     )

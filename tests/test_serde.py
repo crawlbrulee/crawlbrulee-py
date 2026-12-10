@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar
 
-from crawlbrulee._serde import from_dict, scrape_body, to_dict
+from conftest import scrape_body
+from crawlbrulee._serde import from_dict, to_dict
 from crawlbrulee.types.async_ import AsyncJobStatusResponse
 from crawlbrulee.types.common import ScreenshotRequest, ScreenshotWaitAction
 from crawlbrulee.types.map import MapResponse, MapTruncation
@@ -188,12 +189,7 @@ def test_scrape_body_sends_cleanup_as_a_nested_block() -> None:
     """
     body = scrape_body(
         "https://example.com",
-        None,
-        None,
-        None,
-        ScrapeCleanup(ads_and_popups=False, exclude_selectors=["#promo"]),
-        None,
-        None,
+        cleanup=ScrapeCleanup(ads_and_popups=False, exclude_selectors=["#promo"]),
     )
 
     assert body["cleanup"] == {"ads_and_popups": False, "exclude_selectors": ["#promo"]}
@@ -201,9 +197,7 @@ def test_scrape_body_sends_cleanup_as_a_nested_block() -> None:
 
 
 def test_scrape_body_accepts_a_plain_dict_cleanup() -> None:
-    body = scrape_body(
-        "https://example.com", None, None, None, {"ads_and_popups": True}, None, None
-    )
+    body = scrape_body("https://example.com", cleanup={"ads_and_popups": True})
 
     assert body["cleanup"] == {"ads_and_popups": True}
 
@@ -211,7 +205,7 @@ def test_scrape_body_accepts_a_plain_dict_cleanup() -> None:
 def test_scrape_body_omits_cleanup_when_not_given() -> None:
     """Omitted means "use the server default" (ads_and_popups: true) — an empty
     object would be a different request that pins the default client-side."""
-    body = scrape_body("https://example.com", None, None, None, None, None, None)
+    body = scrape_body("https://example.com")
 
     assert "cleanup" not in body
 

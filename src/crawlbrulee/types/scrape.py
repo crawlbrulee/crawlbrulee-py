@@ -8,10 +8,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, NotRequired, TypedDict
 
-from .common import ScreenshotRequest, ScreenshotType, Usage
+from .actions import ScrapeActions, ScrapeActionType
+from .common import ProxyTier, ScreenshotRequest, ScreenshotType, Usage
 
 # --------------------------------------------------------------------------
-# Request shapes (nested; top-level fields are method keyword arguments)
+# Request shapes (the top-level fields are in ``ScrapeOptions``)
 # --------------------------------------------------------------------------
 
 
@@ -147,10 +148,14 @@ class ScrapeExtract:
     cleaned_html: bool | None = None
     #: Extract the page as clean Markdown. Default ``True``.
     markdown: bool | None = None
-    #: Return the raw, unprocessed HTML. Default ``False``. The serialized body
-    #: HTML is capped at 10 000 000 characters per page; a longer document is
-    #: truncated at a tag boundary (never mid-tag) and a ``raw_html_truncated``
-    #: warning is returned.
+    #: Return the page HTML with its classes and attributes, after ``cleanup``
+    #: and after any ``actions``. Default ``False``. Scripts and styles are
+    #: removed, except the JSON-LD blocks (``<script type="application/ld+json">``),
+    #: which are kept up to 100 KB per page. The serialized body HTML is capped
+    #: at 10 000 000 characters per page; a longer document is truncated at a
+    #: tag boundary (never mid-tag) and a ``raw_html_truncated`` warning is
+    #: returned. For the page without cleanup, set ``cleanup.ads_and_popups`` to
+    #: ``False`` and send no ``cleanup.exclude_selectors``.
     raw_html: bool | None = None
     #: Extract all links found on the page. Default ``False``. At most 30 000
     #: links per page; beyond that the list is truncated and a
@@ -178,21 +183,27 @@ class ScrapeExtract:
 
 @dataclass
 class ScrapeCleanup:
-    """What is removed from the page before any output is built.
+    """What is removed from the page, once, when it has loaded: before any
+    output is built and before the ``actions`` run. A page a click loads is
+    cleaned when it loads. Something the page adds later, such as a popup that
+    opens after a delay, is not removed.
 
-    Applies to ``markdown``, ``cleaned_html``, ``links``, ``images`` and
-    ``elements`` on every engine, and to the screenshot. It never applies to
-    ``raw_html`` — that is always the page as it arrived, before anything was
-    removed.
+    Applies to every output on every engine: ``markdown``, ``cleaned_html``,
+    ``raw_html``, ``metadata``, ``links``, ``images``, ``elements``, the
+    screenshot and the PDF. To get the page without cleanup, set
+    ``ads_and_popups`` to ``False`` and send no ``exclude_selectors``.
     """
 
     #: Remove ads, cookie banners, consent dialogs and chat widgets. Defaults to
-    #: ``True`` server-side. Set it to ``False`` to capture the page as-is, or to
+    #: ``True`` server-side. Set it to ``False`` to get the page as-is, or to
     #: get past a site that refuses to serve an ad-blocking client.
     ads_and_popups: bool | None = None
     #: CSS selectors whose elements are removed before anything is captured. Use
-    #: it for a banner or widget ``ads_and_popups`` does not recognise. At most
-    #: 100 selectors, each at most 500 characters. Requests with different
+    #: it for a banner or widget ``ads_and_popups`` does not recognise. Standard
+    #: CSS only: a selector browsers do not support, such as ``:contains()``,
+    #: removes nothing. An element removed here can't be used by an action
+    #: later: a ``click`` on it fails. At most 100 selectors, each at most 500
+    #: characters. Requests with different
     #: selectors here don't share a cache entry.
     exclude_selectors: list[str] | None = None
 
@@ -201,10 +212,12 @@ class ScrapeCleanup:
 class ScrapeCache:
     """Cache settings for a scrape request.
 
-    ``max_age`` is the only cache control. A non-zero ``actions_before`` wait
-    or scroll disables the cache for that request. A request with ``headers``
-    or ``cookies`` never reads from or writes to the cache. Requests with different
-    ``cleanup.exclude_selectors`` don't share a cache entry. Changing
+    ``max_age`` is the only cache control. A request with ``actions`` (or the
+    deprecated ``extract.screenshot.actions_before``) that do something, or
+    with ``headers`` or ``cookies``, never reads from or writes to the cache.
+    An empty list, a ``wait`` of 0 or a ``scroll`` of 0 pixels does not count.
+    Requests with different ``cleanup.exclude_selectors`` don't share a cache
+    entry. Changing
     ``extract`` (``elements`` too) does not change whether a request is served
     from cache, except for ``screenshot`` and ``pdf``: a cached copy answers them
     only when it has a screenshot or PDF made with the same settings
@@ -280,6 +293,81 @@ class ScrapeWebhook:
     #: ``data.metadata``. Max 2048 bytes when JSON-serialized. Use it to route
     #: deliveries without keeping your own ``job_id`` mapping.
     metadata: dict[str, Any] | None = None
+
+
+class ScrapeOptions(TypedDict, total=False):
+    """The keyword arguments of ``scrape``, on both clients.
+
+    Leave one out, or pass ``None``, and the server's default applies. To share
+    options between calls, keep them in a dict of this type and pass
+    ``**options``.
+
+    ``extract``
+        Which outputs to return. Without it: ``markdown`` and ``metadata``.
+    ``cache``
+        How old a cached result may be.
+    ``require_js``
+        ``True`` goes straight to a headless browser to render JavaScript. Without it,
+        we still move to a browser on our own when a page needs one; set it when you
+        already know the page needs JavaScript, to save time.
+    ``cleanup``
+        What to remove from the page before it is read.
+    ``proxy``
+        Proxy tier. Defaults to ``auto``.
+    ``location``
+        The language and country to ask the site for.
+    ``zero_data_retention``
+        ``True`` keeps the result out of the shared cache; anything stored to deliver it
+        is kept for 24 hours, then deleted. Adds 1 credit. Must be enabled for your
+        organization, or :class:`~crawlbrulee.ZeroDataRetentionNotEnabledError` is
+        raised. See https://crawlbrulee.com/docs/zero-data-retention.
+    ``headers``
+        Your own headers, sent to the site with the request, for example an api key or a
+        fixed ``User-Agent`` that the site has on an allowlist. They go only to the
+        origin of ``url`` (or its https version, for an http url), not on a redirect to
+        another origin. A request with ``headers`` or ``cookies`` never reads from or
+        writes to the cache. Your own ``User-Agent`` can lower the success rate and adds
+        the ``custom_user_agent`` warning; never put secrets in it. A header that is not
+        allowed raises :class:`~crawlbrulee.ValidationError`. See
+        https://crawlbrulee.com/docs/scrape/custom-headers-and-cookies.
+    ``cookies``
+        Your own cookies, sent only to the host of ``url``. The cache and the errors
+        work as for ``headers``.
+    ``actions``
+        Things to do on the page, in order, before it is read: wait, scroll, wait for an
+        element, hover, click, type or select, as dataclasses or plain dicts. Every
+        output, the screenshot and the PDF included, shows the page as the actions left
+        it, and :attr:`ScrapeResponse.actions` reports what happened to each. Up to 12
+        actions and 60 s for the whole list. A list that does something runs in a
+        browser, is billed as a browser scrape and never reads from or writes to the
+        cache; the actions cost no extra credits. An action that fails stops the list,
+        unless it is ``optional``. If a try fails and is retried, the actions run again
+        from the start, so don't use them for anything that must happen only once. See
+        https://crawlbrulee.com/docs/scrape/actions.
+    """
+
+    extract: ScrapeExtract | dict[str, Any] | None
+    cache: ScrapeCache | dict[str, Any] | None
+    require_js: bool | None
+    cleanup: ScrapeCleanup | dict[str, Any] | None
+    proxy: ProxyTier | None
+    location: ScrapeLocation | dict[str, Any] | None
+    zero_data_retention: bool | None
+    headers: Mapping[str, str] | None
+    cookies: ScrapeCookies | None
+    actions: ScrapeActions | None
+
+
+class ScrapeAsyncOptions(ScrapeOptions, total=False):
+    """The keyword arguments of ``scrape_async``: :class:`ScrapeOptions` plus
+    ``webhook``.
+
+    ``webhook``
+        Where to send a signed ``scrape.complete`` POST when the job finishes. Verify
+        deliveries with :func:`crawlbrulee.verify_webhook_signature`.
+    """
+
+    webhook: ScrapeWebhook | dict[str, Any] | None
 
 
 # --------------------------------------------------------------------------
@@ -419,7 +507,7 @@ class ScrapeResponseMeta:
     usage: Usage
 
 
-#: Stable codes that can appear in ``ScrapeResponse.warnings``, in three groups.
+#: Stable codes that can appear in ``ScrapeResponse.warnings``, in four groups.
 #:
 #: Truncation -- the output was capped, loudly rather than silently, so the
 #: payload is partial but still usable:
@@ -452,6 +540,12 @@ class ScrapeResponseMeta:
 #: - ``custom_user_agent`` -- the request set its own ``User-Agent`` header;
 #:   this can lower the success rate.
 #:
+#: Actions:
+#:
+#: - ``actions_incomplete`` -- at least one action in ``actions`` failed or
+#:   never ran. :attr:`ScrapeResponse.actions` says which, and the page is the
+#:   one the actions left.
+#:
 #: Deprecated: ``metadata_truncated`` is retired and no longer sent. Metadata has
 #: no size limit of its own now. It can still appear on results stored before
 #: that change, so it stays in this alias.
@@ -475,7 +569,28 @@ ScrapeWarningCode = Literal[
     "screenshot_unavailable",
     "pdf_unavailable",
     "custom_user_agent",
+    "actions_incomplete",
 ]
+
+#: What happened to one action:
+#:
+#: - ``ok`` -- it was done.
+#: - ``failed`` -- it could not be done, for example its element was not found
+#:   or was covered by something else, or the page a click loaded failed to load.
+#: - ``skipped`` -- it could not be done, but it was ``optional``, so the list
+#:   went on. A ``hover`` is always skipped on a mobile device, which has no mouse.
+#: - ``not_run`` -- the list never got to it.
+ScrapeActionStatus = Literal["ok", "failed", "skipped", "not_run"]
+
+
+@dataclass
+class ScrapeActionResult:
+    """One entry of :attr:`ScrapeResponse.actions`."""
+
+    #: The action type, as sent.
+    type: ScrapeActionType
+    #: What happened to it.
+    status: ScrapeActionStatus
 
 
 @dataclass
@@ -505,7 +620,11 @@ class ScrapeResponse:
     markdown: str | None = None
     #: Cleaned HTML of the main page content (when ``extract.cleaned_html``).
     cleaned_html: str | None = None
-    #: Raw, unprocessed HTML (when ``extract.raw_html``).
+    #: The page HTML with its classes and attributes, after ``cleanup`` and
+    #: after any ``actions`` (when ``extract.raw_html``). Scripts and styles are
+    #: removed, except the JSON-LD blocks (``<script type="application/ld+json">``),
+    #: kept up to 100 KB per page. Truncated at a tag boundary past 10 000 000
+    #: characters, with a ``raw_html_truncated`` warning.
     raw_html: str | None = None
     #: Inline images discovered on the page (when ``extract.images``).
     images: list[PageInlineImage] | None = None
@@ -536,8 +655,9 @@ class ScrapeResponse:
     response_meta: ScrapeResponseMeta | None = None
     #: Non-error notices about the scrape (stable codes -- safe to switch on):
     #: an output was capped (``*_truncated``, ``pdf_single_page_overflow``),
-    #: could not be extracted (``*_unavailable``), or the request set its own
-    #: ``User-Agent`` (``custom_user_agent``); see :data:`ScrapeWarningCode`. Kept as
+    #: could not be extracted (``*_unavailable``), the request set its own
+    #: ``User-Agent`` (``custom_user_agent``), or not every action ran
+    #: (``actions_incomplete``); see :data:`ScrapeWarningCode`. Kept as
     #: ``list[str]`` so a code added later still deserializes.
     #:
     #: Warnings are stored with the result, so cache hits and async result
@@ -568,3 +688,9 @@ class ScrapeResponse:
     #: its result raises the same 422 when the content type can't be made into
     #: a PDF, or a 400 ``job_failed`` when no PDF could be made.
     pdf: PdfResult | None = None
+    #: What happened to each action the request sent, in the same order.
+    #: Present only when the request sent actions. When any action is
+    #: ``failed`` or ``not_run``, ``warnings`` has ``actions_incomplete``. When
+    #: the page could not be loaded in a browser and was fetched without one,
+    #: every action that acts on the page is ``not_run``.
+    actions: list[ScrapeActionResult] | None = None

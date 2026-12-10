@@ -9,7 +9,7 @@ from typing import get_args
 import httpx
 import pytest
 
-from conftest import json_response, make_async, make_sync, request_json
+from conftest import json_response, make_async, make_sync, request_json, scrape_body
 from crawlbrulee import (
     PdfLayout,
     PdfMedia,
@@ -23,7 +23,7 @@ from crawlbrulee import (
     ScreenshotRequest,
     ValidationError,
 )
-from crawlbrulee._serde import from_dict, scrape_body
+from crawlbrulee._serde import from_dict
 
 PAGE = {"url": "https://example.com/report", "requested_url": "https://example.com/report"}
 PDF = {"url": "https://cdn.example.com/pdf/abc.pdf?token=t", "bytes": 48213}
@@ -44,32 +44,26 @@ def _capture(seen: list[dict], payload: object = None):
 
 def test_empty_pdf_request_is_sent_as_an_empty_object() -> None:
     body = scrape_body(
-        PAGE["url"],
-        ScrapeExtract(markdown=False, metadata=False, pdf=PdfRequest()),
-        None,
-        None,
-        None,
-        None,
-        None,
+        PAGE["url"], extract=ScrapeExtract(markdown=False, metadata=False, pdf=PdfRequest())
     )
     assert body["extract"] == {"markdown": False, "metadata": False, "pdf": {}}
 
 
 def test_plain_dict_pdf_is_sent_as_an_empty_object() -> None:
-    body = scrape_body(PAGE["url"], {"pdf": {}}, None, None, None, None, None)
+    body = scrape_body(PAGE["url"], extract={"pdf": {}})
     assert body["extract"] == {"pdf": {}}
 
 
 def test_every_pdf_option_is_sent() -> None:
     pdf = PdfRequest(layout="pages", paper="letter", landscape=True, media="print")
-    body = scrape_body(PAGE["url"], ScrapeExtract(pdf=pdf), None, None, None, None, None)
+    body = scrape_body(PAGE["url"], extract=ScrapeExtract(pdf=pdf))
     assert body["extract"] == {
         "pdf": {"layout": "pages", "paper": "letter", "landscape": True, "media": "print"}
     }
 
 
 def test_pdf_left_out_when_not_given() -> None:
-    body = scrape_body(PAGE["url"], ScrapeExtract(markdown=True), None, None, None, None, None)
+    body = scrape_body(PAGE["url"], extract=ScrapeExtract(markdown=True))
     assert "pdf" not in body["extract"]
 
 
@@ -78,7 +72,7 @@ def test_color_scheme_is_sent_next_to_a_pdf() -> None:
         screenshot=ScreenshotRequest(type="full_page", color_scheme="dark"),
         pdf=PdfRequest(),
     )
-    body = scrape_body(PAGE["url"], extract, None, None, None, None, None)
+    body = scrape_body(PAGE["url"], extract=extract)
     assert body["extract"] == {
         "screenshot": {"type": "full_page", "color_scheme": "dark"},
         "pdf": {},
@@ -87,7 +81,7 @@ def test_color_scheme_is_sent_next_to_a_pdf() -> None:
 
 def test_color_scheme_left_out_when_not_given() -> None:
     extract = ScrapeExtract(screenshot=ScreenshotRequest(type="viewport"))
-    body = scrape_body(PAGE["url"], extract, None, None, None, None, None)
+    body = scrape_body(PAGE["url"], extract=extract)
     assert body["extract"]["screenshot"] == {"type": "viewport"}
 
 
