@@ -4,6 +4,25 @@ all notable changes to the `crawlbrulee` python sdk are documented here.
 
 this project follows [Semantic Versioning](https://semver.org). while on `0.x`, minor versions may include breaking changes.
 
+## 1.8.0 (unreleased)
+
+### added
+
+- **`actions`** on `scrape` and `scrape_async` (sync and async client): things to do on the page, in order, before it is read. new request type `ScrapeAction`, one dataclass per action: `ScrapeWaitAction`, `ScrapeScrollByAction` (by `pixels`) or `ScrapeScrollToAction` (`to` an edge or an element), both with `duration_ms`, `ScrapeWaitForAction`, `ScrapeHoverElementAction` or `ScrapeHoverPointAction` (`x` and `y`), `ScrapeClickAction`, `ScrapeTypeAction` (text into a field, with `clear`) and `ScrapeSelectByValueAction` or `ScrapeSelectByLabelAction`. every action takes `optional`, by name only, and sets its own `type`. each has a plain-dict form (`ScrapeActionDict`), and `ScrapeActions` types the list. an action with two modes has one dataclass per mode, so type checkers reject the combinations the api refuses, such as `pixels` and `to` together. up to 12 actions and 60 s for the whole list; a list that does something runs in a browser and skips the cache. no extra credits.
+- **`ScrapeResponse.actions`**: what happened to each action, as `ScrapeActionResult` (`type` and a `ScrapeActionStatus`: `ok`, `failed`, `skipped` or `not_run`). also on `get_scrape_result` and `wait_for_scrape`.
+- **`actions_incomplete`** in `ScrapeWarningCode`: at least one action failed or never ran. the page still comes back, as the actions left it.
+- **`ScrapeOptions`, `ScrapeAsyncOptions` and `MapOptions`**: the keyword arguments of `scrape`, `scrape_async` and `map` as types. keep options in a dict of that type and pass `**options` to share them between calls. the methods take the same arguments as before.
+
+### changed
+
+- **`cleanup` now shapes every output**, `raw_html` and `metadata` included, and runs before the actions. this is a change in the api; the sdk updates its docstrings, with no type changes. to get the page without cleanup, turn `ads_and_popups` off and send no `exclude_selectors`.
+- **`raw_html` keeps the page's JSON-LD blocks** (`application/ld+json`), up to 100 KB per page, and shows the page after the actions. also a change in the api, with no type changes.
+
+### deprecated
+
+- **`extract.screenshot.actions_before`**: use the top-level `actions`, which takes the same list. sending a non-empty list in both is a `400`. the field will be removed on 2027-02-01. it now takes every action type (`ScrapeActions`).
+- **`ScreenshotWaitAction`, `ScreenshotScrollAction` and `ScreenshotBeforeAction`**: use `ScrapeWaitAction`, `ScrapeScrollByAction` and `ScrapeAction`. the old classes work as before in `actions_before`.
+
 ## 1.7.0 (2026-12-10)
 
 ### changed

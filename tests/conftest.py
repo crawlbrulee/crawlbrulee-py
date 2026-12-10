@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from typing import Any, Unpack
 
 import httpx
 
-from crawlbrulee import AsyncCrawlbrulee, Crawlbrulee
+from crawlbrulee import AsyncCrawlbrulee, Crawlbrulee, ScrapeAsyncOptions, ScrapeOptions
 from crawlbrulee._http import AsyncTransport, SyncTransport
+from crawlbrulee._serde import request_body
 
 #: Base URL used by the mock transport. The host is irrelevant -- MockTransport
 #: intercepts every request -- but the path must match the SDK's routes.
@@ -47,3 +49,13 @@ def json_response(payload: object, status: int = 200) -> httpx.Response:
 def request_json(request: httpx.Request) -> dict:
     """Decode the JSON body of an intercepted request."""
     return json.loads(request.content)
+
+
+def scrape_body(url: str, **options: Unpack[ScrapeOptions]) -> dict[str, Any]:
+    """The JSON body ``scrape`` sends for these arguments."""
+    return request_body(url, options)
+
+
+def async_scrape_body(url: str, **options: Unpack[ScrapeAsyncOptions]) -> dict[str, Any]:
+    """The JSON body ``scrape_async`` sends for these arguments."""
+    return request_body(url, options)

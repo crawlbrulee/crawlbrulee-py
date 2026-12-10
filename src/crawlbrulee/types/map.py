@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal, TypedDict
 
-from .common import MapUsage
+from .common import MapUsage, ProxyTier
 
 #: Which limit stopped sitemap discovery first. ``max_results``: your own
 #: ``max_results`` was reached. Ask again with a higher one to get more.
@@ -53,7 +53,7 @@ MapEntries = Literal["pages", "sitemaps", "all"]
 MapLinkType = Literal["page", "sitemap", "sitemap_index"]
 
 # --------------------------------------------------------------------------
-# Request shapes (nested; top-level fields are method keyword arguments)
+# Request shapes (the top-level fields are in ``MapOptions``)
 # --------------------------------------------------------------------------
 
 
@@ -84,6 +84,87 @@ class MapLocation:
 
     #: ISO 3166-1 alpha-2 country code (e.g. ``US``). Case-insensitive.
     country: str | None = None
+
+
+class MapOptions(TypedDict, total=False):
+    """The keyword arguments of ``map``, on both clients.
+
+    Leave one out, or pass ``None``, and the server's default applies.
+
+    ``proxy``
+        Proxy tier. Defaults to ``auto``.
+    ``sitemap_only``
+        ``True`` uses the sitemaps only and leaves out the links found on the home page.
+        Default ``False``. A map with ``modified_since`` or ``sitemap_url`` never adds
+        home page links.
+    ``types``
+        Which links to return: internal, subdomains, external.
+    ``cache``
+        How old a cached result may be.
+    ``sitemap_url``
+        Start from one sitemap file (on the same site as ``url``, or on a host the
+        site's robots.txt names, such as a CDN), so a very large site can be mapped in
+        several calls.
+    ``depth``
+        How many levels of nested sitemaps to follow: 0 to 3, default 3 (a higher value
+        raises :class:`~crawlbrulee.ValidationError`). With ``sitemap_url``, level 0 is
+        that file, and it is read; without it, ``depth=0`` lists the site's top sitemap
+        files without reading their entries (a top file found at one of the usual
+        addresses can still show as ``"sitemap_index"``, because finding it shows its
+        kind). A sitemap index holds only sitemap files, so reading one at a low
+        ``depth`` with ``entries="pages"`` returns no pages.
+    ``entries``
+        ``"pages"`` (the default), ``"sitemaps"`` or ``"all"``. ``depth=1`` with
+        ``entries="sitemaps"`` lists the site's top sitemap files and every file they
+        list, in one call. A listed file shows as ``"sitemap"`` until a map opens it,
+        even when it is a sitemap index itself. To go deeper, read a listed file with
+        ``sitemap_url``, or ask with a higher ``depth``.
+    ``modified_since``
+        A date such as ``"2026-11-01"`` (the start of that day in UTC), or an ISO 8601
+        date and time with a zone. Only entries whose ``lastmod`` is at or after it come
+        back; an entry with no ``lastmod`` is left out. Every sitemap file is read
+        whatever its own ``lastmod``, and each entry returned, a page or a sitemap file,
+        is judged by its own ``lastmod``: with ``entries="sitemaps"``, a file comes back
+        when its own ``lastmod`` matches, not when a page in it does, so ask with
+        ``entries="pages"`` to find the pages that changed. Such a request is always
+        mapped fresh: it never reads from or adds to the cache, and each call is priced
+        as a fresh map.
+    ``max_results``
+        Defaults to 5000 (maximum 100000) and counts only the kind asked for in
+        ``entries``. It is a crawl budget, not a slice taken at the end: discovery stops
+        as soon as that many entries are found, and
+        ``response_meta.truncation.discovery_cap_reason == "max_results"`` says the site
+        has more.
+    ``max_urls``
+        Deprecated: use ``max_results``, which means the same. When both are sent, only
+        ``max_results`` is used. The api removes ``max_urls`` on 2027-02-01.
+    ``page``
+        Which page of results to return, counted from 1. Defaults to 1.
+    ``limit``
+        The page size. Defaults to 5000 (maximum 10000).
+    ``location``
+        The country to ask from.
+    ``zero_data_retention``
+        ``True`` keeps the result out of the shared cache; anything stored to deliver it
+        is kept for 24 hours, then deleted. Adds 1 credit. Must be enabled for your
+        organization, or :class:`~crawlbrulee.ZeroDataRetentionNotEnabledError` is
+        raised. See https://crawlbrulee.com/docs/zero-data-retention.
+    """
+
+    proxy: ProxyTier | None
+    sitemap_only: bool | None
+    types: MapTypes | dict[str, Any] | None
+    cache: MapCache | dict[str, Any] | None
+    sitemap_url: str | None
+    depth: int | None
+    entries: MapEntries | None
+    modified_since: str | None
+    max_results: int | None
+    max_urls: int | None
+    page: int | None
+    limit: int | None
+    location: MapLocation | dict[str, Any] | None
+    zero_data_retention: bool | None
 
 
 # --------------------------------------------------------------------------

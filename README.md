@@ -111,8 +111,8 @@ client.scrape(
         links=True,
         screenshot=ScreenshotRequest(type="full_page", device_mode="desktop"),
     ),
-    # Shapes markdown, cleaned_html, links, images, elements AND the screenshot.
-    # Never touches raw_html - that is always the page before any removal.
+    # Shapes every output: markdown, cleaned_html, raw_html, metadata, links,
+    # images, elements, the screenshot and the pdf. Runs before any actions.
     cleanup=ScrapeCleanup(
         ads_and_popups=True,
         exclude_selectors=["nav", "footer"],
@@ -255,6 +255,10 @@ a successful `scrape` / `get_scrape_result` returns a `ScrapeResponse`:
   - `custom_user_agent` — the request set its own `User-Agent` header; this can lower the
     success rate.
 
+  and one is about [actions](#actions):
+  - `actions_incomplete` — at least one action failed or never ran. `page.actions` says
+    which.
+
   `metadata_truncated` is retired and no longer sent. it can still show up on results
   stored before that change.
 
@@ -295,6 +299,84 @@ cost part at `0`. errors (below) are never billed.
 the sdk raises when we could not return the page — for example
 `TargetUnreachableError` when the site could not be reached, or `AntibotBlockedError`
 when a bot check blocked us. see [errors](#errors).
+
+### sharing options between calls
+
+the keyword arguments of `scrape`, `scrape_async` and `map` are also types:
+`ScrapeOptions`, `ScrapeAsyncOptions` and `MapOptions`. keep the ones you reuse in a dict:
+
+```python
+from crawlbrulee import ScrapeOptions
+
+shared: ScrapeOptions = {"require_js": True, "location": {"country": "US"}}
+
+client.scrape("https://example.com", **shared)
+client.scrape("https://example.com/about", **shared)
+```
+
+### actions
+
+`actions` is a list of things to do on the page, in order, before we read it: wait,
+scroll, wait for an element, hover, click, type text into a field and select an option of
+a dropdown. every output, the screenshot and the pdf included, shows the page as the
+actions left it.
+
+```python
+from crawlbrulee import (
+    ScrapeClickAction,
+    ScrapeExtract,
+    ScrapeScrollToAction,
+    ScrapeTypeAction,
+    ScrapeWaitForAction,
+    ScreenshotRequest,
+)
+
+page = client.scrape(
+    url="https://shop.example.com/books/",
+    actions=[
+        ScrapeClickAction(selector="button.close-newsletter", optional=True),
+        ScrapeTypeAction(selector="input[name=q]", text="night garden"),
+        ScrapeClickAction(selector="form.search button"),
+        ScrapeWaitForAction(selector="article.book"),
+        ScrapeScrollToAction(to="bottom"),
+    ],
+    extract=ScrapeExtract(markdown=True, screenshot=ScreenshotRequest(type="full_page")),
+)
+
+page.actions  # [ScrapeActionResult(type='click', status='skipped'), ...]
+page.warnings  # ['actions_incomplete'] when an action failed or never ran
+```
+
+there is one dataclass per action: `ScrapeWaitAction`, `ScrapeScrollByAction` (by
+`pixels`) or `ScrapeScrollToAction` (`to` an edge or an element), `ScrapeWaitForAction`,
+`ScrapeHoverElementAction` or `ScrapeHoverPointAction` (`x` and `y`), `ScrapeClickAction`,
+`ScrapeTypeAction`, and `ScrapeSelectByValueAction` or `ScrapeSelectByLabelAction`. every
+one takes `optional`. a plain dict works in place of any of them, for example
+`{"type": "click", "selector": "form.search button"}` (typed as `ScrapeActionDict`). if
+you build the list first and pass it in later, annotate it as `ScrapeActions` so type
+checkers accept it.
+
+- up to 12 actions, and 60 s for the whole list, waits, scroll durations and typing
+  included.
+- a list with an action that does something runs in a browser, so it is billed as a
+  browser scrape, and it never reads from or writes to the cache. the actions themselves
+  cost no extra credits.
+- the actions run after `cleanup`, so with `ads_and_popups` on (the default), ads, popups
+  and cookie banners are already gone. a popup that opens later can still be in the way of
+  a click: click its close button first. an element you remove with
+  `cleanup.exclude_selectors` can't be clicked.
+- an action that fails stops the list. the page still comes back as it is then, billed as
+  usual, with the `actions_incomplete` warning, and `page.actions` reports `ok`, `failed`,
+  `skipped` or `not_run` for each action. mark an action `optional=True` to go on past it.
+- a click (or a type or select whose page sends the form) that loads a new page is
+  followed: you get that page, and the rest of the list runs there. a click that opens a
+  new tab is ignored.
+- if a try fails and we try again, the actions run again from the start. don't use them
+  for anything that must happen only once, such as an order.
+- a request that types has a lower rate limit of its own.
+
+`extract.screenshot.actions_before` takes the same list but is deprecated and will be
+removed on 2027-02-01. see [actions](https://crawlbrulee.com/docs/scrape/actions).
 
 ### reading parts of the page
 

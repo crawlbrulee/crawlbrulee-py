@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal, TypedDict, cast
+
+from .actions import ScrapeAction, ScrapeActionDict
 
 #: Proxy tier used to route the fetch.
 #:
@@ -38,7 +41,7 @@ ScreenshotColorScheme = Literal["light", "dark"]
 
 @dataclass
 class ScreenshotWaitAction:
-    """A ``wait`` action: pause for ``ms`` milliseconds before the next step."""
+    """Deprecated: use :class:`ScrapeWaitAction` in the top-level ``actions``."""
 
     #: Milliseconds to wait. Must be a non-negative integer.
     ms: int
@@ -47,7 +50,7 @@ class ScreenshotWaitAction:
 
 @dataclass
 class ScreenshotScrollAction:
-    """A ``scroll`` action: scroll the page by ``pixels`` (positive = down)."""
+    """Deprecated: use :class:`ScrapeScrollByAction` in the top-level ``actions``."""
 
     #: Pixels to scroll. Positive scrolls down, negative scrolls up.
     pixels: int
@@ -63,9 +66,7 @@ class ScreenshotSliceAction:
     type: Literal["slice"] = "slice"
 
 
-#: Actions performed before the screenshot is taken. The server caps the total
-#: wait time (~20 s) and total absolute scroll distance (~50 000 px) across the
-#: list; at most 5 actions are accepted.
+#: Deprecated: use :data:`ScrapeAction`.
 ScreenshotBeforeAction = ScreenshotWaitAction | ScreenshotScrollAction
 
 #: Action performed after the screenshot is taken. Currently only ``slice``.
@@ -97,8 +98,11 @@ class ScreenshotRequest:
     viewport: ScreenshotViewport | None = None
     #: Emulate desktop or mobile. Defaults to ``desktop``.
     device_mode: ScreenshotDeviceMode | None = None
-    #: Pre-capture actions (waits and scrolls). Maximum 5 entries.
-    actions_before: list[ScreenshotWaitAction | ScreenshotScrollAction] | None = None
+    #: Deprecated: use the top-level ``actions`` argument of ``scrape`` and
+    #: ``scrape_async``, which takes the same list and runs it at the same time.
+    #: Sending a non-empty list in both is a ``400``. This field will be removed
+    #: on 2027-02-01.
+    actions_before: Sequence[ScrapeAction | ScrapeActionDict | ScreenshotBeforeAction] | None = None
     #: Post-capture actions (e.g. slice into tiles). Maximum 1 entry.
     actions_after: list[ScreenshotSliceAction] | None = None
     #: ``light`` (the default) or ``dark``. ``dark`` asks the site for its dark

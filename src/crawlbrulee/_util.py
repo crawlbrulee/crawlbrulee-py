@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from urllib.parse import quote
 
+from ._config import ENV_API_KEY
 from ._errors import CrawlbruleeError
 
 
@@ -25,6 +26,19 @@ def require_api_key(api_key: str | None) -> str:
             error_name=None,
         )
     return key
+
+
+def require_env_api_key(client_name: str) -> str:
+    """Return the API key from ``CRAWLBRULEE_API_KEY``, raising if unset/blank."""
+    api_key = read_env(ENV_API_KEY)
+    if not api_key:
+        raise CrawlbruleeError(
+            f"{ENV_API_KEY} is not set. Export it in your shell, or pass "
+            f"api_key=... to {client_name}(...).",
+            status=0,
+            error_name=None,
+        )
+    return api_key
 
 
 def require_job_id(job_id: str) -> str:
