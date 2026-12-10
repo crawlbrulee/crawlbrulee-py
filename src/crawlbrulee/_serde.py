@@ -11,9 +11,7 @@ import dataclasses
 import types as _types
 from collections.abc import Mapping
 from functools import cache
-from typing import Any, TypeVar, Union, get_args, get_origin, get_type_hints
-
-T = TypeVar("T")
+from typing import Any, TypeAliasType, Union, get_args, get_origin, get_type_hints
 
 
 @cache
@@ -45,7 +43,7 @@ def to_dict(obj: Any) -> Any:
     return obj
 
 
-def from_dict(cls: type[T], data: Any) -> T:
+def from_dict[T](cls: type[T], data: Any) -> T:
     """Construct a dataclass of type ``cls`` from a parsed-JSON ``dict``.
 
     Handles ``Optional``, ``list[X]``, and nested dataclasses. Unknown keys in
@@ -68,6 +66,10 @@ def _convert(hint: Any, value: Any) -> Any:
     # a field the schema types as required (non-Optional).
     if value is None:
         return None
+
+    # A ``type X = ...`` alias hides what it stands for: look through it.
+    while isinstance(hint, TypeAliasType):
+        hint = hint.__value__
 
     origin = get_origin(hint)
 

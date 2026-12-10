@@ -20,7 +20,7 @@ the sdk:
 - fully typed (ships `py.typed`).
 - sync **and** async clients (`Crawlbrulee` / `AsyncCrawlbrulee`).
 - one runtime dependency: [`httpx`](https://www.python-httpx.org/).
-- Python 3.10+.
+- Python 3.12+.
 
 this readme covers the sdk itself — the clients, the types, and the python-side ergonomics.
 for how the api behaves — endpoints, parameters, and error semantics — please see our
@@ -68,10 +68,12 @@ the async client mirrors the sync one method-for-method:
 import asyncio
 from crawlbrulee import AsyncCrawlbrulee
 
+
 async def main() -> None:
     async with AsyncCrawlbrulee.from_env() as client:
         page = await client.scrape(url="https://example.com")
         print(page.markdown)
+
 
 asyncio.run(main())
 ```
@@ -117,7 +119,7 @@ client.scrape(
     ),
     require_js=True,
     proxy="advanced",
-    cache={"max_age": 3600},          # dataclass or dict, your call
+    cache={"max_age": 3600},  # dataclass or dict, your call
     location={"country": "US"},
 )
 ```
@@ -354,7 +356,7 @@ page = client.scrape(
     ),
 )
 if page.pdf:
-    print(page.pdf.url)    # signed link, expires 24 hours after the scrape
+    print(page.pdf.url)  # signed link, expires 24 hours after the scrape
     print(page.pdf.bytes)  # size of the file
 ```
 
@@ -455,7 +457,8 @@ result = client.map(
     limit=1_000,
 )
 for link in result.links:
-    print(link.url, link.type, link.lastmod)  # "page", "sitemap" or "sitemap_index"; lastmod: UTC, or None
+    # type: "page", "sitemap" or "sitemap_index"; lastmod: UTC, or None
+    print(link.url, link.type, link.lastmod)
 print(result.response_meta.pagination.total_pages, "pages of results")
 usage = result.response_meta.usage
 print(usage.total_credit_cost, "credits", "(cache hit)" if usage.engine == "cache" else "")
@@ -617,7 +620,7 @@ job = client.scrape_async(
     url="https://example.com",
     webhook=ScrapeWebhook(
         url="https://your-app.example.com/webhooks/crawlbrulee",  # HTTPS in production
-        metadata={"order_id": "abc-123"},                          # optional, dict or omit
+        metadata={"order_id": "abc-123"},  # optional, dict or omit
     ),
 )
 # or pass a plain dict:
@@ -636,8 +639,8 @@ the delivered `scrape.complete` payload carries the echoed object on
 
 ```python
 webhook = ScrapeCompleteWebhook(...)  # parsed from the delivery (see below)
-print(webhook.data.metadata)                    # {"order_id": "abc-123"}
-print(webhook.data.page_status_code)            # e.g. 200 or 404
+print(webhook.data.metadata)  # {"order_id": "abc-123"}
+print(webhook.data.page_status_code)  # e.g. 200 or 404
 if webhook.data.response_meta:
     print("job cost", webhook.data.response_meta.usage.total_credit_cost, "credits")
 ```
@@ -660,12 +663,13 @@ app = FastAPI()
 client = Crawlbrulee.from_env()
 WEBHOOK_SECRET = "whsec_…"  # your current signing secret
 
+
 @app.post("/webhooks/crawlbrulee")
 async def crawlbrulee_webhook(request: Request) -> Response:
     raw = await request.body()  # raw bytes — do NOT re-encode the parsed JSON
     result = verify_webhook_signature(
         payload=raw,
-        headers=request.headers,        # case-insensitive lookup
+        headers=request.headers,  # case-insensitive lookup
         secret=WEBHOOK_SECRET,
     )
     if not result.verified:
@@ -814,10 +818,10 @@ wire, and the sdk field names match it 1:1.
 ## development
 
 ```bash
-uv sync                 # or: pip install -e ".[dev]"
-ruff check . && ruff format --check .
-pyright
-pytest
+uv sync --locked        # the exact tool versions in uv.lock, the same as CI
+uv run ruff check . && uv run ruff format --check .
+uv run pyright
+uv run pytest
 ```
 
 the sdk keeps a single runtime dependency (`httpx`) on purpose — please keep it that

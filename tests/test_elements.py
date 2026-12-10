@@ -7,7 +7,12 @@ from types import MappingProxyType
 import httpx
 
 from conftest import json_response, make_async, make_sync, request_json
-from crawlbrulee import ScrapeElementSpec, ScrapeExtract, ScrapeResponse
+from crawlbrulee import (
+    ScrapeElementSpec,
+    ScrapeElementSpecDict,
+    ScrapeExtract,
+    ScrapeResponse,
+)
 from crawlbrulee._serde import from_dict
 
 BOOKS_REQUEST = {
@@ -352,3 +357,9 @@ async def test_async_client_result_returns_elements() -> None:
 
     assert result.elements == BOOKS_ELEMENTS
     assert waited.elements == BOOKS_ELEMENTS
+
+
+def test_spec_dict_requires_only_the_selector_at_runtime() -> None:
+    # tools that validate against the TypedDict at runtime read these
+    assert ScrapeElementSpecDict.__required_keys__ == {"selector"}
+    assert ScrapeElementSpecDict.__optional_keys__ == {"output", "attribute", "all", "fields"}

@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Mapping
 from types import TracebackType
-from typing import Any
+from typing import Any, Self
 
 from ._config import ENV_API_KEY
 from ._errors import CrawlbruleeError
@@ -65,7 +65,7 @@ class Crawlbrulee:
         self.base_url = self._transport.base_url
 
     @classmethod
-    def from_env(cls, **overrides: Any) -> Crawlbrulee:
+    def from_env(cls, **overrides: Any) -> Self:
         """Build a client reading the API key from ``CRAWLBRULEE_API_KEY``.
 
         Any other constructor option can be passed via keyword arguments.
@@ -80,7 +80,7 @@ class Crawlbrulee:
             )
         return cls(api_key, **overrides)
 
-    def __enter__(self) -> Crawlbrulee:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(
