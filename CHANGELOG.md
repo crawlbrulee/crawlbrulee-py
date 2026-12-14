@@ -6,6 +6,8 @@ this project follows [Semantic Versioning](https://semver.org). while on `0.x`, 
 
 ## unreleased
 
+## 1.9.0 (2026-12-14)
+
 ### added
 
 - **`priority`** on `scrape` and `map` (sync and async client): `"normal"` (the default) or `"high"`. when no concurrency slot is free, for example when you run async jobs at your account's maximum concurrency, `"normal"` fails at once with `UsageAllocationError` (`reason == "concurrency_limit"`) and `"high"` waits up to 30 seconds for a free slot, ahead of your waiting async jobs. same price. on `scrape` it is its own keyword argument, so a `ScrapeOptions` dict still works for `scrape_async`, which doesn't take it. new type `RequestPriority`.
