@@ -33,8 +33,11 @@ class ScrapeCompleteWebhookData:
     url: str
     #: ISO-8601 UTC timestamp when the job reached its terminal state.
     completed_at: str
-    #: Error message, present when ``status == "failed"``.
+    #: Why the job failed, present when ``status == "failed"``: ``"queue_timeout"``,
+    #: ``"insufficient_credits"`` or ``"scrape_failed"``. See :data:`AsyncJobErrorType`.
     error: str | None = None
+    #: What went wrong and what you can do, in words. Present when ``status == "failed"``.
+    error_msg: str | None = None
     #: Arbitrary metadata echoed back from the original request's
     #: ``webhook.metadata``, when one was supplied.
     metadata: dict[str, Any] | None = None

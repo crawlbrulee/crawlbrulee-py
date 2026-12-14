@@ -6,7 +6,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from ._errors import CrawlbruleeError
+from ._errors import CrawlbruleeError, JobFailedError
 from ._serde import from_dict
 from ._util import require_job_id
 from .types.async_ import AsyncJobStatusResponse
@@ -39,9 +39,8 @@ class JobWait:
         if job.status in ("pending", "running"):
             return False
         if job.status == "failed":
-            message = job.error or f"Async scrape job {self._job_id} failed."
-        else:
-            message = f"Async scrape job {self._job_id} returned unexpected status {job.status!r}."
+            raise job_failed(self._job_id, job.error, job.error_msg)
+        message = f"Async scrape job {self._job_id} returned unexpected status {job.status!r}."
         raise CrawlbruleeError(message, status=0, error_name="job_failed")
 
 
@@ -60,13 +59,18 @@ def finished_job_id(webhook: ScrapeCompleteWebhook | dict[str, Any]) -> str:
     if data.status == "success":
         return data.job_id
     if data.status == "failed":
-        raise CrawlbruleeError(
-            data.error or f"Async scrape job {data.job_id} failed.",
-            status=0,
-            error_name="job_failed",
-        )
+        raise job_failed(data.job_id, data.error, data.error_msg)
     if data.status == "cancelled":
         message = f"Async scrape job {data.job_id} was cancelled."
     else:
         message = f"Async scrape job {data.job_id} has unexpected status {data.status!r}."
     raise CrawlbruleeError(message, status=0, error_name=None)
+
+
+def job_failed(job_id: str, error: str | None, error_msg: str | None) -> JobFailedError:
+    """The error for a job that ended ``failed``, from its status or its webhook. The api
+    sends the failure type in ``error`` and the text in ``error_msg``. An older api sent
+    only the text, in ``error``: then that text is the message and there is no type."""
+    if error_msg is not None:
+        return JobFailedError(error_msg, status=0, failure_type=error)
+    return JobFailedError(error or f"Async scrape job {job_id} failed.", status=0)

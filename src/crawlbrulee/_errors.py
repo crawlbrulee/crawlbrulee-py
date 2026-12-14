@@ -137,6 +137,57 @@ class RateLimitError(CrawlbruleeError):
         self.limited_by: str | None = details.get("limited_by") if details else None
 
 
+class QueueFullError(CrawlbruleeError):
+    """Raised when an async submit is refused because your account already has as many
+    jobs waiting to start as it may hold (HTTP 429, ``queue_full``). Nothing was created
+    or billed.
+
+    Not a :class:`RateLimitError`: it has no ``retry_after_ms``, and retrying at once will
+    not help. Wait for some of your jobs to start (poll their status, or wait for their
+    webhooks), then submit again. The limit grows with your plan's concurrency.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: int,
+        details: dict[str, Any] | None = None,
+        response: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message, status=status, error_name="queue_full", details=details, response=response
+        )
+        #: How many async jobs your account may have waiting to start, when the api sent it.
+        self.max_waiting_jobs: int | None = details.get("max_waiting_jobs") if details else None
+
+
+class JobFailedError(CrawlbruleeError):
+    """Raised when an async job ended ``failed``: by ``get_scrape_result`` (HTTP 400
+    ``job_failed``), and by ``wait_for_scrape`` and ``fetch_scrape_result_from_webhook``
+    (``status`` 0). The message says what went wrong and what to do.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: int,
+        failure_type: str | None = None,
+        details: dict[str, Any] | None = None,
+        response: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message, status=status, error_name="job_failed", details=details, response=response
+        )
+        if failure_type is None and details:
+            failure_type = details.get("error")
+        #: Why the job failed: ``"queue_timeout"``, ``"insufficient_credits"`` or
+        #: ``"scrape_failed"`` (see :data:`~crawlbrulee.AsyncJobErrorType`). ``None`` when
+        #: the api did not say, for example an older api version.
+        self.failure_type: str | None = failure_type
+
+
 class UsageAllocationError(CrawlbruleeError):
     """Raised when the request would exceed the org's plan limits (credit
     limit, concurrency cap, overage hard cap, etc.)."""
@@ -241,6 +292,16 @@ def create_api_error(body: dict[str, Any], status: int) -> CrawlbruleeError:
             status=status,
             details=_details_for(details, "too_many_requests"),
             response=body,
+        )
+
+    if name == "queue_full":
+        return QueueFullError(
+            message, status=status, details=_details_for(details, "queue_full"), response=body
+        )
+
+    if name == "job_failed":
+        return JobFailedError(
+            message, status=status, details=_details_for(details, "job_failed"), response=body
         )
 
     if name == "usage_allocation_error":

@@ -41,7 +41,11 @@ class AsyncJobStatusResponse:
     status: AsyncJobStatus
     #: ISO-8601 UTC timestamp when the job was created.
     created_at: str
-    #: Error message if the job ended in ``failed``.
+    #: Why the job failed, present only when it ended ``failed``: ``"queue_timeout"``,
+    #: ``"insufficient_credits"`` or ``"scrape_failed"``. See :data:`AsyncJobErrorType`.
     error: str | None = None
+    #: What went wrong and what you can do, in words. Present only when the job ended
+    #: ``failed``.
+    error_msg: str | None = None
     #: Billing + routing usage, present only once the job reaches ``done``.
     response_meta: AsyncStatusMeta | None = None

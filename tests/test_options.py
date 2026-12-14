@@ -30,7 +30,10 @@ def _never(request: httpx.Request) -> httpx.Response:
 @pytest.mark.parametrize(("name", "options"), METHODS)
 def test_signature_lists_every_option_on_both_clients(name: str, options: Any) -> None:
     sync = inspect.signature(getattr(Crawlbrulee, name)).parameters
-    assert set(sync) == {"self", "url", "timeout"} | options.__optional_keys__
+    # ``scrape`` takes ``priority`` as its own argument, so ``ScrapeOptions`` stays shareable
+    # with ``scrape_async``, which doesn't take it.
+    own = {"priority"} if name == "scrape" else set()
+    assert set(sync) == {"self", "url", "timeout"} | own | options.__optional_keys__
     assert all(p.kind is p.KEYWORD_ONLY for n, p in sync.items() if n not in ("self", "url"))
     assert list(sync) == list(inspect.signature(getattr(AsyncCrawlbrulee, name)).parameters)
 

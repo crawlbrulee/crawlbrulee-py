@@ -4,6 +4,19 @@ all notable changes to the `crawlbrulee` python sdk are documented here.
 
 this project follows [Semantic Versioning](https://semver.org). while on `0.x`, minor versions may include breaking changes.
 
+## unreleased
+
+### added
+
+- **`priority`** on `scrape` and `map` (sync and async client): `"normal"` (the default) or `"high"`. when no concurrency slot is free, for example when you run async jobs at your account's maximum concurrency, `"normal"` fails at once with `UsageAllocationError` (`reason == "concurrency_limit"`) and `"high"` waits up to 30 seconds for a free slot, ahead of your waiting async jobs. same price. on `scrape` it is its own keyword argument, so a `ScrapeOptions` dict still works for `scrape_async`, which doesn't take it. new type `RequestPriority`.
+- **why an async job failed.** `AsyncJobStatusResponse.error` and the `scrape.complete` webhook's `data.error` are now the failure type, `"queue_timeout"`, `"insufficient_credits"` or `"scrape_failed"` (see `AsyncJobErrorType`; treat a value you don't know as `"scrape_failed"`), and the new `error_msg` says what went wrong and what to do.
+- **`JobFailedError`**, raised by `wait_for_scrape`, `get_scrape_result` and `fetch_scrape_result_from_webhook` when a job ended `failed`. `failure_type` holds the failure type and the message the job's `error_msg`. it subclasses `CrawlbruleeError` and keeps `error_name == "job_failed"`.
+- **`QueueFullError`** (`429`, `queue_full`) on `scrape_async`, when your account already has as many jobs waiting to start as it may hold. `max_waiting_jobs` gives the limit. it is not a `RateLimitError`: wait for jobs to start, then submit again. new detail types `JobFailedErrorDetails` and `QueueFullErrorDetails`.
+
+### changed
+
+- **for code that shows `error` to a person:** `error` on a failed job's status is now a short type such as `scrape_failed`; the sentence is in `error_msg`. show `error_msg`, branch on `error`.
+
 ## 1.8.0 (2026-12-10)
 
 ### added

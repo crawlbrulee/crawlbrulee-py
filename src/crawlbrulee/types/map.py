@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
 
-from .common import MapUsage, ProxyTier
+from .common import MapUsage, ProxyTier, RequestPriority
 
 #: Which limit stopped sitemap discovery first. ``max_results``: your own
 #: ``max_results`` was reached. Ask again with a higher one to get more.
@@ -149,6 +149,15 @@ class MapOptions(TypedDict, total=False):
         is kept for 24 hours, then deleted. Adds 1 credit. Must be enabled for your
         organization, or :class:`~crawlbrulee.ZeroDataRetentionNotEnabledError` is
         raised. See https://crawlbrulee.com/docs/zero-data-retention.
+    ``priority``
+        What to do when every concurrency slot of your plan is in use, for example when you
+        run async jobs at your account's maximum concurrency. ``"normal"`` (the default)
+        fails at once with :class:`~crawlbrulee.UsageAllocationError` (``429``,
+        ``reason == "concurrency_limit"``). ``"high"`` waits up to 30 seconds for a free
+        slot, ahead of your waiting async jobs, instead; if none frees up in that time, it
+        fails the same way. Same price. A ``"high"`` call can take up to 30 seconds longer,
+        so give a ``timeout`` you set that much more room. See
+        https://crawlbrulee.com/docs/rate-limits#priority.
     """
 
     proxy: ProxyTier | None
@@ -165,6 +174,7 @@ class MapOptions(TypedDict, total=False):
     limit: int | None
     location: MapLocation | dict[str, Any] | None
     zero_data_retention: bool | None
+    priority: RequestPriority | None
 
 
 # --------------------------------------------------------------------------

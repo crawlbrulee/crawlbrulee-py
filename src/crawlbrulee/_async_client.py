@@ -18,6 +18,7 @@ from ._util import (
 )
 from .types.account import UsageResponse, WhoamiResponse
 from .types.async_ import AsyncJobStatusResponse, AsyncScrapeResponse
+from .types.common import RequestPriority
 from .types.map import MapOptions, MapResponse
 from .types.scrape import ScrapeAsyncOptions, ScrapeOptions, ScrapeResponse
 from .types.webhooks import ScrapeCompleteWebhook
@@ -82,7 +83,12 @@ class AsyncCrawlbrulee:
 
     @takes_options(ScrapeOptions)
     async def scrape(
-        self, url: str, *, timeout: float | None = None, **options: Unpack[ScrapeOptions]
+        self,
+        url: str,
+        *,
+        timeout: float | None = None,
+        priority: RequestPriority | None = None,
+        **options: Unpack[ScrapeOptions],
     ) -> ScrapeResponse:
         """Scrape a URL and return the extracted content.
 
@@ -94,10 +100,20 @@ class AsyncCrawlbrulee:
         Raises :class:`~crawlbrulee.TargetUnreachableError` when the site could
         not be reached at all.
 
+        ``priority`` (``"normal"`` or ``"high"``) matters only when every concurrency slot
+        of your plan is in use, for example when you run async jobs at your account's
+        maximum concurrency. ``"normal"`` (the default) then fails at once with
+        :class:`~crawlbrulee.UsageAllocationError` (``429``,
+        ``reason == "concurrency_limit"``). ``"high"`` waits up to 30 seconds for a free
+        slot, ahead of your waiting async jobs, instead; if none frees up in that time, it
+        fails the same way. Same price. A ``"high"`` call can take up to 30 seconds longer,
+        so give a ``timeout`` you set that much more room. ``scrape_async`` doesn't take it.
+        See https://crawlbrulee.com/docs/rate-limits#priority.
+
         Every other keyword argument is described in
         :class:`~crawlbrulee.ScrapeOptions`.
         """
-        body = request_body(url, options)
+        body = request_body(url, {**options, "priority": priority})
         data = await self._transport.request("POST", "/api/scrape", body=body, timeout=timeout)
         return from_dict(ScrapeResponse, data)
 

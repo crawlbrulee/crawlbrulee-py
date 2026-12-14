@@ -238,6 +238,7 @@ ApiErrorName = Literal[
     "page_too_large",
     "target_unreachable",
     "zero_data_retention_not_enabled",
+    "queue_full",
 ]
 
 #: Reason a usage allocation was denied (when ``name == usage_allocation_error``).
@@ -273,6 +274,34 @@ class RateLimitErrorDetails(TypedDict, total=False):
     error_name: Literal["too_many_requests"]
     retry_after_ms: int
     limited_by: str
+
+
+class JobFailedErrorDetails(TypedDict, total=False):
+    """Discriminated detail for ``name == job_failed``: why the async job failed."""
+
+    error_name: Literal["job_failed"]
+    #: The failure type, the same value as ``error`` on the job's status.
+    error: str
+
+
+class QueueFullErrorDetails(TypedDict, total=False):
+    """Discriminated detail for ``name == queue_full``."""
+
+    error_name: Literal["queue_full"]
+    #: How many async jobs your account may have waiting to start.
+    max_waiting_jobs: int
+
+
+#: ``"normal"`` or ``"high"``: what a ``scrape`` or ``map`` does when every concurrency
+#: slot of your plan is in use. See the ``priority`` argument of ``scrape``.
+RequestPriority = Literal["normal", "high"]
+
+#: Why an async job failed: ``"queue_timeout"`` (it waited too long to start, so it was
+#: not run; not billed), ``"insufficient_credits"`` (your account did not have enough
+#: credits left when the job was about to start; not billed) or ``"scrape_failed"`` (any
+#: other failure). More values may come later: treat one you don't know as
+#: ``"scrape_failed"``.
+type AsyncJobErrorType = Literal["queue_timeout", "insufficient_credits", "scrape_failed"] | str
 
 
 class ApiErrorResponse(TypedDict, total=False):
