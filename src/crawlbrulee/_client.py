@@ -154,9 +154,12 @@ class Crawlbrulee:
     ) -> ScrapeResponse:
         """Poll an async scrape job until terminal, then return its result.
 
-        Raises :class:`CrawlbruleeError` with ``error_name='job_failed'`` if the
-        job fails, or ``error_name='request_timeout'`` if the overall wait
-        exceeds ``timeout`` (pass ``timeout=0`` to wait indefinitely).
+        Raises :class:`JobFailedError` if the job fails: its message says what
+        went wrong and what to do, and ``failure_type`` says why
+        (``queue_timeout``, ``insufficient_credits`` or ``scrape_failed``).
+        Raises :class:`CrawlbruleeError` with ``error_name='request_timeout'``
+        if the overall wait exceeds ``timeout`` (pass ``timeout=0`` to wait
+        indefinitely).
         """
         wait = JobWait(job_id, timeout)
         while True:
