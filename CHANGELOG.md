@@ -15,6 +15,7 @@ this project follows [Semantic Versioning](https://semver.org). while on `0.x`, 
 
 ### changed
 
+- a failed job now raises `JobFailedError` instead of a plain `CrawlbruleeError` (`type(err).__name__` changes). `isinstance(err, CrawlbruleeError)` and `err.error_name == "job_failed"` still hold.
 - **for code that shows `error` to a person:** `error` on a failed job's status is now a short type such as `scrape_failed`; the sentence is in `error_msg`. show `error_msg`, branch on `error`.
 
 ## 1.8.0 (2026-12-10)
